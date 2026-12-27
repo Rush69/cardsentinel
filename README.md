@@ -1,97 +1,111 @@
 # CardSentinel
 
-**Every Transaction, Watched.** A guard layer for AI agents spending with a
-Vibed virtual card: daily limit, category rules, merchant check,
-auto-approve threshold, owner approval above it, freeze/revoke, and a
-ledger matched to (simulated) webhooks. Design goal: fail closed —
-no approval, no payment; the agent only asks and never receives the
-card number. That enforcement is not real yet (see sandbox status).
+**Every Transaction, Watched.**
 
-Built for the Vibed Hackathon (Cards API, Solana USDC). Deadline
-7 Jan 2027 end of day UTC. Prizes $25,000 USDC across four tracks.
+- **Live sandbox demo:** https://cardsentinel.vercel.app
+- **Repository:** https://github.com/Rush69/cardsentinel
 
-## Honest sandbox status
+CardSentinel is a **sandbox prototype** of a guard layer for AI agents
+spending with a Vibed virtual card: daily limit, category rules, merchant
+check, auto-approve threshold, owner approval above it, freeze/revoke
+(demo), and a ledger shown against simulated webhook matches.
 
-This build is a **sandbox**: sample data only, running on-device.
-It is **not** connected to the Vibed Cards API, no real virtual card
-exists, and no money moves. The webhook match is simulated.
+The target design is fail closed — no approval, no payment; the agent
+only asks and never receives the card number. **That enforcement is not
+real yet:** this build runs on-device with sample data, is not connected
+to the Vibed Cards API, no real virtual card exists, and no money moves.
 
-Kill-test (27 Dec 2026) against Vibed's public docs/pricing:
+Built for the Vibed Hackathon (Cards API, Solana USDC). Submission
+deadline 7 Jan 2027 end of day UTC. Prizes $25,000 USDC across four
+tracks.
 
-- API is real and documented; public pricing endpoint answers.
+## Demo flow (60 seconds, sandbox)
+
+Seed state: $241.60 available ($250.00 funds today − $8.40 spent),
+$8.40 / $25.00 daily limit used, auto-approve ≤ $10.00/tx, a $12.00
+request pending, 30-day sample spend $41.60.
+
+1. **Guard** — virtual card •••• 4821 (masked sample), daily-limit gauge
+   with the pending $12.00 segment, category rule toggles.
+2. **Approvals** — the $12.00 request shows 5 guard checks and a real
+   5-minute countdown (expiry auto-denies). Approve it: spent today
+   becomes $20.40 / $25.00, balance $229.60.
+3. **Simulate agent request** (Approvals tab, defaults
+   `api.example.com` / API credits) — enter `80.00` → blocked by the
+   daily limit and recorded in the ledger. Try `2.50` for auto-approve
+   and `12.00` to ask the owner (after the seed request is decided).
+4. **Guard** — slide to freeze (sandbox), then simulate `2.50`: blocked
+   because the card is frozen, even though it is under the threshold.
+5. **Activity** — ledger with blocked amounts struck through, simulated
+   webhook match, revoke agent key (demo label), and **Reset demo data**
+   at the bottom to restore the seed state.
+
+## How it works
+
+Every sample request runs the same guard order in `logic.js`:
+
+```
+invalid amount → agent key revoked → card frozen → category allowed
+→ merchant recognized → daily limit → auto-approve threshold
+```
+
+- At or under the threshold (and passing every check): auto-approved.
+- Above the threshold: owner approval with a 5-minute countdown;
+  expiry, denial, freeze, or revocation blocks it (simulated
+  fail-closed).
+- Money math is integer cents; state is sanitised on load so corrupt
+  stored values cannot resurrect pending requests or reset the daily
+  spend; a failed save rolls the mutation back.
+
+## Honest sandbox status and limitations
+
+- **On-device only:** state lives in one browser's `localStorage`.
+  There is no backend enforcer, no owner/agent authentication, and the
+  "agent key" is a demo label, not a credential.
+- **Categories are self-declared** in the simulation and the merchant
+  check is a hostname/TLD regex — not issuer MCC/allowlist validation.
+- **Webhooks are simulated:** no real Vibed webhook is received or
+  verified here; real wiring needs server-side signature and
+  idempotency checks.
+- **No date rollover** of "today" and no real users, revenue, or
+  partnership/endorsement by Vibed is claimed.
+
+### Vibed Cards API kill-test (27 Dec 2026)
+
+Checked against Vibed's published docs and pricing (no account or test
+key was created, and no money was spent):
+
 - Standard virtual card: $20.10 issue + 3% top-up (first load min $10)
-  → cheapest usable card ≈ $30.40 for $10 spendable.
-- Online card: $10.05 issue + 3.8% + $0.10 top-ups (min $5).
+  → cheapest usable **standard** card ≈ $30.40 for $10 spendable.
+- Online card: $10.05 issue + 3.8% + $0.10 top-ups (min $5)
+  → ≈ $15.34 for $5 spendable.
 - Freeze/unfreeze and sandbox endpoints are documented but unproven
-  without a dashboard test key; no account was created and no money
-  was spent for the kill-test.
-- "No KYC" still means real phone (standard card) and possible issuer
-  rejection; supported countries/issuer are not published.
+  without a dashboard test key.
+- "No KYC" still means a real phone number (standard card) and possible
+  issuer rejection; supported countries/issuer are not published.
 
-Next step to go live: get a Vibed test key, run the sandbox
-end-to-end (issue → top-up → payment → webhook → freeze), then wire
-the guard decisions in `logic.js` to the real endpoints.
-
-## Run
+## Run and test
 
 Static PWA, zero dependencies. Serve the folder over HTTPS (or
 localhost) and open `index.html`. Installable via the web manifest;
-works offline after first load.
+works offline after first load. Note: the `icons/` PNGs are not in this
+repository snapshot, so a fresh clone may 404 the PWA icons; the live
+demo serves them.
 
-Tests: `node test.js` (147 checks: guard order revoked → frozen →
-category → merchant → daily limit → threshold, limits, blocked
-categories, amount parsing, state sanitising, UI regression locks).
+Tests: `node test.js` — **147/147 PASS** (27 Dec 2026): guard order,
+limits, blocked categories, amount parsing, state sanitising, expiry,
+save rollback, and UI regression locks.
 
-v2 (27 Dec 2026, Gemini live review): revoked/frozen now reported
-before daily limit, destructive confirmations are rose, card status
-shows `AGENT REVOKED · CARD FROZEN` together and the revoke button
-syncs to its revoked state, toasts sit above the bottom nav, and
-controls use `user-select:none`.
+## Roadmap to real enforcement
 
-v3 micro-polish (27 Dec 2026, Gemini live 8.9 freeze): revoked/frozen
-are separate non-wrapping status chips with stronger frozen-card
-styling, Approvals shows a one-line revoked/frozen warning, ledger
-merchants are consistently domains (legacy names migrate), US
-spelling ("recognized"), and toasts lift above the on-screen
-keyboard / dismiss on input focus.
+1. Get a Vibed test key and run the sandbox end-to-end (issue → top-up
+   → payment → webhook → freeze), including duplicate/out-of-order
+   webhook delivery and freeze during a pending transaction.
+2. Move guard decisions to a **server-side backend** that owns state,
+   authenticates owner and agent credentials, verifies webhook
+   signatures/idempotency, and calls the Vibed endpoints — never wire
+   browser `logic.js` directly to Vibed.
+3. Replace self-declared categories/regex merchants with issuer
+   MCC/allowlist data, and add date rollover and audit logging.
 
-## Demo flow (60 seconds)
-
-1. Guard: $241.60 available, $8.40/$25.00 today, pending $12.00.
-2. Approvals: $12.00 request, 5 checks, countdown → Approve.
-3. Simulate $80.00 → blocked by daily limit, lands in the ledger.
-4. Slide to freeze → agent requests are blocked.
-5. Activity: ledger + simulated webhook match, revoke agent key.
-
-v4 toast patch (27 Dec 2026, Gemini live 9.1 freeze): opening any
-modal dismisses the active toast and the modal layer sits above
-toasts, so confirm buttons are never covered; balance sublabel
-reads "Funds today" (start + top-ups) instead of "Starting
-balance today".
-
-v5 internal-audit fix (27 Dec 2026, Gemini dalaman 74/100 sandbox):
-seed ledger reason now matches guard order; prototype-named merchants
-("constructor" etc.) no longer crash sanitize; zero/negative/NaN/huge
-amounts are blocked as invalid before any other check; approve/deny
-re-check the pending expiry synchronously at tap time; sanitize caps
-amounts/timestamps/history/ledger length, rejects negative/phantom
-spend, and never resurrects the seed pending request; sample top-ups
-cap at $100,000; a failed save rolls the mutation back instead of
-showing success; money math is integer cents; the "Other" rule toggle
-is a real control; auto-approve cannot exceed the daily limit;
-double-tap guards on decide/simulate; sandbox claims softened (agent
-key is a demo label, webhook match simulated, real enforcement needs
-server-side Vibed integration). Tests: 119 checks.
-
-v6 micro-patch (27 Dec 2026, Gemini delta v5 83/100 sandbox): ledger
-cap never drops today's approved rows (no daily-limit reset via spam);
-corrupt/expired pending timestamps never resurrect a request (expired
-while away fails closed into the ledger) and a future timestamp cannot
-stretch the countdown; balance is recomputed as startToday − spentToday
-so corrupt stored figures cannot mix with seed values; service worker
-uses a single index.html cache key with logic.js?v=6; sub-cent amounts
-(0.005) are invalid instead of rounding up; stored-state money must be
-real numbers (no "0x10"/[10] coercion); fmt(-0.001) is $0.00; merchant
-check accepts .ai/.sh/.net/.org/.co and caps labels at 63 chars;
-simulate has a 400ms double-tap cooldown; webhook badge and revoke
-button say simulated/demo. Tests: 147 checks.
+Version history: see [CHANGELOG.md](CHANGELOG.md).
