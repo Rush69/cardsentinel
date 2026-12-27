@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>CardSentinel — Every Transaction, Watched</title>
+<meta name="description" content="Guard layer for AI agents spending with a virtual card. Sandbox demo — sample data, no real card.">
+<meta name="theme-color" content="#090B0E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#090B0E;--surface:#11151C;--elev:#181E28;--hair:rgba(255,255,255,.08);
+--green:#2EE59D;--cyan:#38BDF8;--amber:#FBBF24;--rose:#F43F5E;
+--text:#F8FAFC;--sec:#94A3B8;--mut:#64748B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button,summary,.tgl,.slidewrap,nav,.act,.seg,.denyfreeze,.reset,.install{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;background:var(--bg);color:var(--text);
+font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+overflow-x:hidden}
+body{padding:calc(14px + env(safe-area-inset-top)) 16px calc(118px + env(safe-area-inset-bottom))}
+.wrap{max-width:480px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px}
+header img{width:40px;height:40px;border-radius:10px}
+.wordmark{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.wordmark span{color:var(--green)}
+.agent{font-size:12px;color:var(--sec);margin-top:1px}
+.pill{margin-left:auto;font-size:10px;font-weight:800;letter-spacing:.08em;color:#0B0E12;
+background:var(--amber);border-radius:999px;padding:4px 9px;white-space:nowrap}
+.sandbox{margin-top:12px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35);
+color:#FDE68A;border-radius:12px;padding:9px 12px;font-size:12.5px;line-height:1.45}
+section{display:none;margin-top:16px}section.on{display:block}
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:16px;margin-bottom:14px}
+.vcard{border-radius:20px;padding:18px;position:relative;overflow:hidden;
+background:linear-gradient(135deg,#0E2A22 0%,#11151C 55%,#0C2436 100%);
+border:1px solid rgba(46,229,157,.25)}
+.vcard:before{content:"";position:absolute;inset:0;
+background:radial-gradient(320px 160px at 85% -10%,rgba(56,189,248,.35),transparent 60%),
+radial-gradient(280px 150px at 0% 110%,rgba(46,229,157,.28),transparent 60%)}
+.vcard>*{position:relative}
+.vrow{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.12em;color:var(--sec);font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.8s infinite}
+.dot.frozen{background:var(--rose);animation:none}
+.statuschips{display:inline-flex;gap:6px;flex-wrap:nowrap}
+.stchip{font-size:10px;font-weight:800;letter-spacing:.07em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.st-active{background:rgba(46,229,157,.16);color:var(--green)}
+.st-frozen{background:rgba(244,63,94,.18);color:#FDA4AF}
+.st-revoked{background:rgba(251,191,36,.16);color:var(--amber)}
+.vcard.frozen{border-color:rgba(244,63,94,.55);filter:saturate(.55)}
+.vcard.frozen .balance{color:var(--sec)}
+.warnline{margin-top:16px;background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.45);
+color:#FDA4AF;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;line-height:1.45}
+body.kb #toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(46,229,157,.5)}70%{box-shadow:0 0 0 8px rgba(46,229,157,0)}100%{box-shadow:0 0 0 0 rgba(46,229,157,0)}}
+.balance{font-size:36px;font-weight:800;letter-spacing:-.02em;margin:10px 0 2px}
+.sub{font-size:13px;color:var(--sec);line-height:1.5}
+.num{font-family:ui-monospace,"JetBrains Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+.chip{width:38px;height:28px;border-radius:6px;border:1px solid rgba(255,255,255,.35);
+background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.04))}
+h2{font-size:15px;margin:0 0 12px;letter-spacing:.01em}
+.bar{height:10px;border-radius:999px;background:var(--elev);display:flex;overflow:hidden}
+.bar .used{background:var(--green);border-radius:999px 0 0 999px}
+.bar .pend{background:repeating-linear-gradient(45deg,rgba(251,191,36,.85) 0 6px,rgba(251,191,36,.35) 6px 12px);margin-left:2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.badge{font-size:10.5px;font-weight:800;letter-spacing:.06em;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.b-green{background:rgba(46,229,157,.14);color:var(--green)}
+.b-amber{background:rgba(251,191,36,.12);color:var(--amber)}
+.b-rose{background:rgba(244,63,94,.14);color:#FDA4AF}
+.rule{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--hair)}
+.rule:last-child{border-bottom:0}
+.rule .nm{font-weight:600;font-size:14.5px}
+.tgl{margin-left:auto;width:48px;height:28px;border-radius:999px;background:var(--elev);
+border:1px solid var(--hair);position:relative;cursor:pointer;flex:none}
+.tgl:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--mut);transition:.18s}
+.tgl.on{background:rgba(46,229,157,.25)}.tgl.on:after{left:23px;background:var(--green)}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.act{background:var(--surface);border:1px solid var(--hair);color:var(--text);border-radius:14px;
+padding:13px 4px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.act svg{display:block;margin:0 auto 5px}
+.act:active{background:var(--elev)}
+.slidewrap{background:var(--surface);border:1px solid rgba(244,63,94,.4);border-radius:999px;
+padding:6px;position:relative}
+.slidewrap label{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+font-size:13px;font-weight:800;letter-spacing:.08em;color:#FDA4AF;pointer-events:none}
+input[type=range].slide{-webkit-appearance:none;appearance:none;width:100%;height:46px;background:transparent;margin:0;position:relative}
+input[type=range].slide::-webkit-slider-thumb{-webkit-appearance:none;width:58px;height:46px;border-radius:999px;
+background:var(--rose);cursor:pointer;border:0}
+input[type=range].slide::-moz-range-thumb{width:58px;height:46px;border-radius:999px;background:var(--rose);border:0;cursor:pointer}
+.slidewrap.unfreeze{border-color:rgba(46,229,157,.45)}
+.slidewrap.unfreeze label{color:var(--green)}
+.slidewrap.unfreeze input[type=range].slide::-webkit-slider-thumb{background:var(--green)}
+.big{font-size:34px;font-weight:800;letter-spacing:-.02em}
+.check{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid var(--hair);align-items:flex-start}
+.check:last-child{border-bottom:0}
+.check .lb{font-weight:600;font-size:14.5px}.check .dt{font-size:12.5px;color:var(--sec);margin-top:1px}
+.btn{width:100%;border:0;border-radius:14px;padding:16px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
+.btn-approve{background:var(--green);color:#06281B}
+.btn-danger{background:var(--rose);color:#FFF1F2}
+.btn-deny{background:transparent;border:1px solid var(--hair);color:var(--text)}
+.btn:active{opacity:.85}
+.denyfreeze{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;background:none;border:0;
+color:#FDA4AF;font-size:13.5px;font-weight:700;padding:13px;cursor:pointer;font-family:inherit}
+label.fl{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--sec);margin:12px 0 6px}
+input[type=text],input[type=number],select{width:100%;background:var(--elev);border:1px solid var(--hair);
+color:var(--text);border-radius:12px;padding:13px;font-size:16px;font-family:inherit}
+input.err{border-color:var(--rose)}
+.help{font-size:12px;color:#FDA4AF;margin-top:5px;display:none}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:13px;text-align:center}
+.kpi .v{font-size:21px;font-weight:800}.kpi .k{font-size:11px;color:var(--sec);margin-top:2px;letter-spacing:.04em}
+.seg{display:flex;background:var(--elev);border-radius:999px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;color:var(--sec);font-weight:700;font-size:13.5px;
+padding:9px;border-radius:999px;cursor:pointer;font-family:inherit}
+.seg button.on{background:var(--surface);color:var(--text)}
+.tx{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--hair)}
+.tx:last-child{border-bottom:0}
+.tx .m{font-weight:700;font-size:14.5px}.tx .r{font-size:12px;color:var(--sec);margin-top:1px}
+.tx .a{margin-left:auto;font-weight:800;font-size:15px;white-space:nowrap}
+.tx .a.ok{color:var(--green)}
+.tx .a.bad{color:var(--mut);text-decoration:line-through;font-weight:600}
+.tx .chev{color:var(--mut)}
+details{background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+summary{font-weight:700;cursor:pointer;font-size:14.5px}
+details p,details li{font-size:13px;color:var(--sec);line-height:1.55}
+#revokeBtn.revoked{color:var(--mut)!important;border-color:var(--hair)!important;opacity:.75}
+.reset{display:block;margin:6px auto;background:none;border:0;color:var(--mut);
+font-size:13px;text-decoration:underline;cursor:pointer;font-family:inherit;padding:10px}
+nav{position:fixed;left:0;right:0;bottom:0;padding:26px 16px calc(12px + env(safe-area-inset-bottom));
+background:linear-gradient(transparent,var(--bg) 45%);pointer-events:none}
+.navpill{max-width:448px;margin:0 auto;background:rgba(24,30,40,.96);border:1px solid var(--hair);
+border-radius:999px;display:flex;padding:5px;pointer-events:auto}
+.navpill button{flex:1;border:0;background:none;color:var(--sec);font-weight:700;font-size:13.5px;
+padding:11px 4px;border-radius:999px;cursor:pointer;font-family:inherit;position:relative}
+.navpill button.on{background:var(--elev);color:var(--text)}
+.nbadge{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;
+border-radius:999px;background:var(--amber);color:#0B0E12;font-size:11px;font-weight:800;
+margin-left:5px;vertical-align:2px;padding:0 5px}
+#toast{position:fixed;bottom:calc(98px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(18px);opacity:0;
+background:var(--elev);border:1px solid var(--hair);color:var(--text);border-radius:999px;
+padding:10px 16px;font-size:13.5px;font-weight:700;z-index:60;transition:.25s;max-width:92vw;
+text-align:center;pointer-events:none}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+#toast.err{background:#4C0519;border-color:rgba(244,63,94,.5)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:flex-end;z-index:70}
+.modal.on{display:flex}
+.sheet{background:var(--surface);border-top:1px solid var(--hair);border-radius:22px 22px 0 0;
+padding:22px 18px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;margin:0 auto}
+.sheet h3{margin:0 0 8px;font-size:18px}.sheet p{color:var(--sec);font-size:14px;line-height:1.55}
+.install{display:none;width:100%;margin-top:12px;background:var(--elev);border:1px solid var(--hair);
+color:var(--text);border-radius:999px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img src="icons/icon-192.png" alt="CardSentinel logo">
+  <div>
+    <div class="wordmark">Card<span>Sentinel</span></div>
+    <div class="agent">research-bot-01 · key ••••7F3A</div>
+  </div>
+  <div class="pill">SANDBOX</div>
+</header>
+<div class="sandbox"><b>Sample data — no real card.</b> This sandbox simulates the guard. It is not connected to the Vibed Cards API and no money moves.</div>
+<button class="install" id="installBtn">Install CardSentinel</button>
+
+<!-- GUARD -->
+<section id="tab-guard" class="on">
+  <div class="vcard" id="vcard" style="margin-top:16px">
+    <div class="vrow"><span class="dot" id="statusDot"></span><span class="statuschips" id="statusTxt"><span class="stchip st-active">ACTIVE</span></span>
+      <span style="margin-left:auto">SOLANA · USDC</span></div>
+    <div class="balance num" id="balance">$241.60</div>
+    <div class="sub" id="balanceSub">Funds today $250.00 − $8.40 spent</div>
+    <div class="row" style="margin-top:16px">
+      <div class="chip" aria-hidden="true"></div>
+      <div class="num" style="font-size:16px;letter-spacing:.08em">•••• 4821</div>
+      <button class="act" id="copyBtn" style="padding:8px 12px" aria-label="Copy masked card details">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2EE59D" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+      </button>
+    </div>
+    <div class="sub" style="margin-top:10px;font-size:12px">Sandbox simulation: in the real design the agent would only ask the guard — it never receives the card number. No real card exists here.</div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Daily limit</h2><span class="badge b-green" id="autoBadge">AUTO ≤ $10.00/TX</span></div>
+    <div class="row" style="margin:12px 0 8px"><span class="sub">Today</span>
+      <span class="num" style="font-weight:700" id="limitTxt">$8.40 · $16.60 left</span></div>
+    <div class="bar"><div class="used" id="barUsed"></div><div class="pend" id="barPend"></div></div>
+    <div class="row sub" style="margin-top:7px;font-size:12px"><span>$0.00</span><span id="pendTxt">Pending $12.00</span><span id="limitMax">$25.00</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Rules</h2><button class="act" id="editRules" style="padding:7px 12px">Edit</button></div>
+    <div id="rules"></div>
+    <div class="sub" style="font-size:12px;margin-top:10px">Simulated fail-closed: in this sandbox, no approval = no sample payment. Real enforcement needs server-side Vibed integration.</div>
+  </div>
+
+  <div class="actions">
+    <button class="act" id="topupBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2EE59D" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Top up</button>
+    <button class="act" id="copyBtn2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2EE59D" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy details</button>
+    <button class="act" id="limitsBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2EE59D" stroke-width="2"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/></svg>Limits</button>
+  </div>
+
+  <div class="slidewrap" id="freezeWrap">
+    <label id="freezeLabel">SLIDE TO FREEZE ›››</label>
+    <input type="range" class="slide" id="freezeSlide" min="0" max="100" value="0" aria-label="Slide to freeze card">
+  </div>
+</section>
+
+<!-- APPROVALS -->
+<section id="tab-approvals">
+  <div id="approvalWarn"></div>
+  <div id="pendingBox"></div>
+  <div class="card">
+    <h2>Simulate agent request</h2>
+    <div class="sub">Pretend the agent asks to pay. The guard decides: auto-approve, ask you, or block.</div>
+    <label class="fl" for="simMerchant">MERCHANT</label>
+    <input type="text" id="simMerchant" value="api.example.com" autocomplete="off" autocorrect="off" spellcheck="false">
+    <label class="fl" for="simCategory">CATEGORY</label>
+    <select id="simCategory"></select>
+    <label class="fl" for="simAmount">AMOUNT (USD)</label>
+    <input type="text" id="simAmount" inputmode="decimal" placeholder="e.g. 2.50" autocomplete="off">
+    <div class="help" id="simHelp">Enter an amount like 2.50 (max $10,000.00).</div>
+    <button class="btn btn-approve" id="simBtn" style="margin-top:16px">Send request to guard</button>
+    <div class="sub" style="font-size:12px;margin-top:10px">Try $2.50 (auto), $12.00 (asks you), $80.00 (blocked by limit).</div>
+  </div>
+</section>
+
+<!-- ACTIVITY -->
+<section id="tab-activity">
+  <div class="seg" style="margin-top:16px">
+    <button id="segToday" class="on">Today</button><button id="seg30">30 days</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="v num" id="kApproved">3</div><div class="k">APPROVED</div></div>
+    <div class="kpi"><div class="v num" id="kBlocked">2</div><div class="k">BLOCKED</div></div>
+    <div class="kpi"><div class="v num" id="kSpent">$8.40</div><div class="k">SPENT</div></div>
+  </div>
+  <div class="card"><h2>Ledger</h2><div id="ledger"></div>
+    <div class="sub" style="font-size:12px;margin-top:10px" id="ledgerNote">Sample ledger — no real spend. Pending requests are not in the ledger yet.</div>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Webhook check</h2><span class="badge b-green" id="whBadge">5/5 simulated match today · sample</span></div>
+    <p class="sub" style="margin:10px 0 0">Simulated only: each sample guard decision is shown as matched to a simulated webhook. No real Vibed webhook is received or verified here — real wiring needs a Vibed test key and server-side signature checks.</p>
+  </div>
+  <button class="btn btn-deny" id="revokeBtn" style="color:#FDA4AF;border-color:rgba(244,63,94,.45)">REVOKE AGENT KEY (DEMO)</button>
+  <details style="margin-top:14px">
+    <summary>Honesty &amp; real Vibed costs</summary>
+    <p><b>Sandbox:</b> sample data only. No Vibed API key, no real virtual card, no USDC moves. Guard decisions, countdown and ledger run on this device.</p>
+    <p><b>What the real API costs</b> (checked 27 Dec 2026, vibed.cards pricing): standard virtual card issue $20.10, top-up 3% (first load min $10.00), so the cheapest usable card is about $30.40 for $10.00 spendable. Online card issue $10.05 + 3.8% + $0.10 top-ups. Freeze/unfreeze and sandbox endpoints are documented but unproven without a test key.</p>
+    <p><b>Guard boundary (design, not yet real):</b> in the intended design the agent only requests, a server-side guard decides, then the card pays — the agent never receives the card number. This sandbox runs entirely on-device: the agent key is a demo label with no authentication, freeze/revoke are local state, and nothing here can block a real payment. Real enforcement requires server-side Vibed integration.</p>
+  </details>
+  <button class="reset" id="resetBtn">Reset demo data</button>
+</section>
+</div>
+
+<nav><div class="navpill">
+  <button data-tab="guard" class="on">Guard</button>
+  <button data-tab="approvals">Approvals<span class="nbadge" id="navBadge">1</span></button>
+  <button data-tab="activity">Activity</button>
+</div></nav>
+
+<div id="toast" role="status"></div>
+
+<div class="modal" id="modal"><div class="sheet">
+  <h3 id="mTitle"></h3><p id="mBody"></p>
+  <div id="mExtra"></div>
+  <button class="btn btn-approve" id="mOk" style="margin-top:14px">Confirm</button>
+  <button class="btn btn-deny" id="mCancel" style="margin-top:10px">Cancel</button>
+</div></div>
+
+<script src="logic.js?v=6"></script>
+<script>
+(function(){
+'use strict';
+var L = window.CardSentinelLogic;
+var KEY = 'cardsentinel-v1';
+var state;
+try { state = L.sanitize(JSON.parse(localStorage.getItem(KEY) || 'null')); }
+catch(e){ state = L.seedState(); }
+var period = 'today', modalCb = null, toastTimer = null;
+
+function $(id){ return document.getElementById(id); }
+var esc = L.esc;
+var lastSaveErrAt = 0;
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch(e){
+    if (Date.now() - lastSaveErrAt > 5000) { lastSaveErrAt = Date.now(); toast('Could not save on this device — change rolled back', true); }
+    return false;
+  }
+}
+function snapshot(){ return JSON.stringify(state); }
+// Persist a mutation; on failure roll back to the snapshot and re-render,
+// keeping the save-error toast (callers must not show a success toast).
+function commit(snap){
+  if (save()) return true;
+  try { state = L.sanitize(JSON.parse(snap)); } catch(e){ state = L.seedState(); }
+  render();
+  return false;
+}
+function dismissToast(){
+  clearTimeout(toastTimer); toastTimer = null; $('toast').className = '';
+}
+function toast(msg, err){
+  var t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.className = ''; }, err ? 3400 : 2200);
+}
+function openModal(title, body, okLabel, cb, extraHtml, danger){
+  dismissToast();
+  $('mTitle').textContent = title; $('mBody').textContent = body;
+  $('mOk').textContent = okLabel; $('mExtra').innerHTML = extraHtml || '';
+  $('mOk').className = 'btn ' + (danger ? 'btn-danger' : 'btn-approve');
+  modalCb = cb; $('modal').classList.add('on');
+}
+function closeModal(){ $('modal').classList.remove('on'); modalCb = null; }
+$('mCancel').onclick = closeModal;
+$('modal').addEventListener('click', function(e){ if (e.target === $('modal')) closeModal(); });
+$('mOk').onclick = function(){ var cb = modalCb; closeModal(); if (cb) cb(); };
+
+function timeStr(ts){
+  var d = new Date(ts);
+  return ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+}
+function addLedger(merchant, category, amount, status, reason){
+  state.ledger.push({ id:'l'+Date.now()+Math.floor(Math.random()*999), at:Date.now(),
+    merchant:merchant, category:category, amount:amount, status:status, reason:reason, today:true });
+  state.ledger = L.trimLedger(state.ledger);
+}
+
+function render(){
+  var spent = L.spentToday(state);
+  var left = L.fromCents(Math.max(0, L.cents(state.dailyLimit) - L.cents(spent)));
+  $('balance').textContent = L.fmt(state.balance);
+  $('balanceSub').textContent = 'Funds today ' + L.fmt(state.startToday) + ' − ' + L.fmt(spent) + ' spent';
+  var chips = [];
+  if (state.agentRevoked) chips.push('<span class="stchip st-revoked">AGENT REVOKED</span>');
+  if (state.frozen) chips.push('<span class="stchip st-frozen">CARD FROZEN</span>');
+  if (!chips.length) chips.push('<span class="stchip st-active">ACTIVE</span>');
+  $('statusTxt').innerHTML = chips.join('');
+  $('vcard').className = 'vcard' + ((state.frozen || state.agentRevoked) ? ' frozen' : '');
+  $('approvalWarn').innerHTML = (state.agentRevoked || state.frozen)
+    ? '<div class="warnline">' + (state.agentRevoked && state.frozen
+        ? 'Agent key revoked and card frozen — every sample request is blocked (simulated fail-closed).'
+        : state.agentRevoked ? 'Agent key revoked — every sample request is blocked (simulated fail-closed).'
+        : 'Card frozen — every sample request is blocked (simulated fail-closed).') + '</div>' : '';
+  $('statusDot').className = 'dot' + ((state.frozen || state.agentRevoked) ? ' frozen' : '');
+  var rb = $('revokeBtn');
+  rb.textContent = state.agentRevoked ? 'AGENT KEY REVOKED — RESTORE (DEMO)' : 'REVOKE AGENT KEY (DEMO)';
+  rb.className = 'btn btn-deny' + (state.agentRevoked ? ' revoked' : '');
+  rb.setAttribute('aria-pressed', state.agentRevoked ? 'true' : 'false');
+  $('autoBadge').textContent = 'AUTO ≤ ' + L.fmt(state.autoApprove) + '/TX';
+  $('limitTxt').textContent = L.fmt(spent) + ' · ' + L.fmt(left) + ' left';
+  $('limitMax').textContent = L.fmt(state.dailyLimit);
+  var pct = state.dailyLimit > 0 ? Math.min(100, spent / state.dailyLimit * 100) : 0;
+  $('barUsed').style.width = pct + '%';
+  var pend = state.pending;
+  var ppct = (pend && state.dailyLimit > 0) ? Math.min(100 - pct, pend.amount / state.dailyLimit * 100) : 0;
+  $('barPend').style.width = Math.max(0, ppct) + '%';
+  $('pendTxt').textContent = pend ? 'Pending ' + L.fmt(pend.amount) : 'No pending request';
+  $('navBadge').style.display = pend ? 'inline-flex' : 'none';
+
+  $('rules').innerHTML = L.CATEGORIES.map(function(c){
+    var on = !!state.rules[c];
+    return '<div class="rule"><div><div class="nm">' + esc(c) + '</div>' +
+      '<div class="sub" style="font-size:12px">' + (on ? 'Allowed' : 'Blocked') + '</div></div>' +
+      '<div class="tgl' + (on ? ' on' : '') + '" data-rule="' + esc(c) + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(c) + '"></div></div>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rule]'), function(el){
+    el.onclick = function(){
+      var c = el.getAttribute('data-rule');
+      var snap = snapshot();
+      state.rules[c] = !state.rules[c];
+      if (!commit(snap)) return;
+      render();
+      toast(c + (state.rules[c] ? ' allowed' : ' blocked'));
+    };
+  });
+
+  var fw = $('freezeWrap');
+  fw.className = 'slidewrap' + (state.frozen ? ' unfreeze' : '');
+  $('freezeLabel').textContent = state.frozen ? 'SLIDE TO UNFREEZE ›››' : 'SLIDE TO FREEZE ›››';
+  $('freezeSlide').value = 0;
+
+  renderPending(); renderActivity();
+}
+
+function renderPending(){
+  var box = $('pendingBox'), p = state.pending;
+  if (!p) {
+    box.innerHTML = '<div class="card" style="margin-top:16px"><h2>No pending request</h2>' +
+      '<div class="sub">When the agent asks above ' + L.fmt(state.autoApprove) + '/tx, it waits here for you. No answer = auto-denied.</div></div>';
+    return;
+  }
+  var ev = L.evaluate(state, p);
+  var checks = ev.checks.map(function(c){
+    var badge = c.result === 'pass' ? '<span class="badge b-green">PASS</span>'
+      : c.result === 'ask' ? '<span class="badge b-amber">ASK</span>'
+      : '<span class="badge b-rose">FAIL</span>';
+    return '<div class="check"><div><div class="lb">' + esc(c.label) + '</div>' +
+      '<div class="dt num">' + esc(c.detail) + '</div></div><span style="margin-left:auto">' + badge + '</span></div>';
+  }).join('');
+  box.innerHTML =
+    '<div class="card" style="margin-top:16px;border-color:rgba(251,191,36,.4)">' +
+    '<div class="row"><span class="badge b-amber">NEEDS YOUR APPROVAL</span>' +
+    '<span class="num" style="font-weight:800;color:var(--amber)" id="countdown">05:00</span></div>' +
+    '<div class="big num" style="margin-top:12px">' + L.fmt(p.amount) + '</div>' +
+    '<div class="sub">' + esc(p.category) + ' · ' + esc(p.merchant) + '<br>Requested by research-bot-01 · key ••••7F3A</div>' +
+    '<div style="margin-top:8px">' + checks + '</div>' +
+    '<div class="sub" style="font-size:12px;margin-top:10px">When timer expires → auto-denied. After approval: ' +
+      L.fmt(L.fromCents(L.cents(L.spentToday(state)) + L.cents(p.amount))) + ' / ' + L.fmt(state.dailyLimit) + ' today.</div>' +
+    '<button class="btn btn-approve" id="approveBtn" style="margin-top:14px">APPROVE ' + L.fmt(p.amount) + '</button>' +
+    '<button class="btn btn-deny" id="denyBtn" style="margin-top:10px">DENY</button>' +
+    '<button class="denyfreeze" id="denyFreezeBtn">' +
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
+    'Deny &amp; freeze agent key</button></div>';
+  $('approveBtn').onclick = function(){ decide(true); };
+  $('denyBtn').onclick = function(){ decide(false); };
+  $('denyFreezeBtn').onclick = function(){
+    openModal('Deny & freeze?', 'The request is denied and the sample card is frozen in this sandbox until you unfreeze.', 'Deny & freeze', function(){
+      if (expirePendingIfNeeded()) return;
+      var snap = snapshot();
+      var pp = state.pending; state.pending = null; state.frozen = true;
+      if (pp) addLedger(pp.merchant, pp.category, pp.amount, 'blocked', 'Blocked — denied by owner, card frozen');
+      if (!commit(snap)) return;
+      render(); toast('Denied. Card frozen.');
+    }, '', true);
+  };
+  tickCountdown();
+}
+var expiryRetryAfter = 0;
+// Synchronous expiry gate: mobile browsers can freeze the interval, so
+// decide()/deny-freeze re-check expiresAt at tap time, not just on tick.
+function expirePendingIfNeeded(){
+  var p = state.pending;
+  if (!p || Date.now() < p.expiresAt) return false;
+  if (Date.now() < expiryRetryAfter) return true;
+  var snap = snapshot();
+  state.pending = null;
+  addLedger(p.merchant, p.category, p.amount, 'blocked', 'Blocked — approval expired (fail closed)');
+  if (!commit(snap)) { expiryRetryAfter = Date.now() + 10000; return true; }
+  render(); toast('Request expired — auto-denied', true);
+  return true;
+}
+function tickCountdown(){
+  var el = $('countdown'); if (!el || !state.pending) return;
+  if (expirePendingIfNeeded()) return;
+  var ms = state.pending.expiresAt - Date.now();
+  var s = Math.ceil(ms / 1000);
+  el.textContent = ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2);
+}
+setInterval(tickCountdown, 500);
+
+var decideBusy = false;
+function decide(approved){
+  if (decideBusy) return;
+  if (expirePendingIfNeeded()) return;
+  var p = state.pending; if (!p) return;
+  decideBusy = true;
+  try {
+    if (approved) {
+      var ev = L.evaluate(state, p);
+      if (ev.decision === 'blocked') { toast(ev.reason, true); return; }
+      if (L.cents(p.amount) > L.cents(state.balance)) { toast('Not enough balance', true); return; }
+      var snap = snapshot();
+      state.balance = L.fromCents(L.cents(state.balance) - L.cents(p.amount));
+      addLedger(p.merchant, p.category, p.amount, 'approved', 'Approved by owner');
+      state.pending = null;
+      if (!commit(snap)) return;
+      render(); toast('Approved ' + L.fmt(p.amount) + ' (sandbox)');
+    } else {
+      var snap2 = snapshot();
+      addLedger(p.merchant, p.category, p.amount, 'blocked', 'Blocked — denied by owner');
+      state.pending = null;
+      if (!commit(snap2)) return;
+      render(); toast('Denied');
+    }
+  } finally { decideBusy = false; }
+}
+
+function renderActivity(){
+  var todayRows = state.ledger.filter(function(r){ return r.today; });
+  var ap = todayRows.filter(function(r){ return r.status === 'approved'; }).length;
+  var bl = todayRows.filter(function(r){ return r.status === 'blocked'; }).length;
+  if (period === 'today') {
+    $('kApproved').textContent = ap; $('kBlocked').textContent = bl;
+    $('kSpent').textContent = L.fmt(L.spentToday(state));
+  } else {
+    $('kApproved').textContent = state.history30.approved + Math.max(0, ap - 3);
+    $('kBlocked').textContent = state.history30.blocked + Math.max(0, bl - 2);
+    $('kSpent').textContent = L.fmt(L.fromCents(L.cents(state.history30.spent) + Math.max(0, L.cents(L.spentToday(state)) - 840)));
+  }
+  $('segToday').className = period === 'today' ? 'on' : '';
+  $('seg30').className = period === '30' ? 'on' : '';
+  var rows = todayRows.slice().reverse();
+  $('ledger').innerHTML = rows.length ? rows.map(function(r){
+    var ok = r.status === 'approved';
+    return '<div class="tx"><div><div class="m">' + esc(r.merchant) + '</div>' +
+      '<div class="r">' + timeStr(r.at) + ' · ' + esc(r.reason) + '</div></div>' +
+      '<div class="a num ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '−' : '') + L.fmt(r.amount) + '</div>' +
+      '<div class="chev">›</div></div>';
+  }).join('') : '<div class="sub">No entries yet today.</div>';
+  $('whBadge').textContent = todayRows.length + '/' + todayRows.length + ' simulated match today · sample';
+}
+$('segToday').onclick = function(){ period = 'today'; renderActivity(); };
+$('seg30').onclick = function(){ period = '30'; renderActivity(); };
+
+Array.prototype.forEach.call(document.querySelectorAll('.navpill button'), function(b){
+  b.onclick = function(){
+    Array.prototype.forEach.call(document.querySelectorAll('.navpill button'), function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    ['guard','approvals','activity'].forEach(function(t){
+      $('tab-' + t).classList.toggle('on', t === b.getAttribute('data-tab'));
+    });
+    window.scrollTo(0, 0);
+  };
+});
+function goTab(t){
+  Array.prototype.forEach.call(document.querySelectorAll('.navpill button'), function(x){
+    if (x.getAttribute('data-tab') === t) x.click();
+  });
+}
+
+$('simCategory').innerHTML = L.CATEGORIES.map(function(c){ return '<option>' + esc(c) + '</option>'; }).join('');
+var simBusy = false;
+$('simBtn').onclick = function(){
+  if (simBusy) return;
+  var amt = L.parseAmount($('simAmount').value);
+  $('simAmount').classList.toggle('err', amt === null);
+  $('simHelp').style.display = amt === null ? 'block' : 'none';
+  if (amt === null) { $('simAmount').focus(); return; }
+  var merchant = $('simMerchant').value.trim() || 'unknown';
+  var category = $('simCategory').value;
+  var req = { merchant: merchant, category: category, amount: amt };
+  var ev = L.evaluate(state, req);
+  simBusy = true;
+  try {
+    if (ev.decision === 'blocked') {
+      var snap = snapshot();
+      addLedger(merchant, category, amt, 'blocked', ev.reason);
+      if (!commit(snap)) return;
+      render(); toast(ev.reason, true); goTab('activity');
+    } else if (ev.decision === 'auto') {
+      if (L.cents(amt) > L.cents(state.balance)) { toast('Not enough balance', true); return; }
+      var snap2 = snapshot();
+      state.balance = L.fromCents(L.cents(state.balance) - L.cents(amt));
+      addLedger(merchant, category, amt, 'approved', ev.reason);
+      if (!commit(snap2)) return;
+      render(); toast('Auto-approved ' + L.fmt(amt) + ' (sandbox)'); goTab('activity');
+    } else {
+      if (expirePendingIfNeeded()) return;
+      if (state.pending) { toast('Another request is already waiting', true); goTab('approvals'); return; }
+      var snap3 = snapshot();
+      state.pending = { id:'req'+Date.now(), merchant:merchant, category:category, amount:amt,
+        at:Date.now(), expiresAt:Date.now() + 5 * 60000 };
+      if (!commit(snap3)) return;
+      render(); toast('Needs your approval'); goTab('approvals');
+    }
+  } finally { setTimeout(function(){ simBusy = false; }, 400); }
+};
+
+function copyDetails(){
+  var txt = 'CardSentinel virtual card •••• 4821 (sandbox, masked only)';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(function(){ toast('Masked details copied'); },
+      function(){ toast(txt); });
+  } else toast(txt);
+}
+$('copyBtn').onclick = copyDetails;
+$('copyBtn2').onclick = copyDetails;
+$('topupBtn').onclick = function(){
+  openModal('Top up (sandbox)', 'Adds $50.00 of sample balance (demo cap $100,000.00). Real Vibed top-up: 3% fee, first load min $10.00 — not connected here.', 'Add $50.00 sample', function(){
+    if (L.cents(state.balance) + 5000 > L.cents(L.MAX_BALANCE) ||
+        L.cents(state.startToday) + 5000 > L.cents(L.MAX_BALANCE)) {
+      toast('Sample balance cap reached', true); return;
+    }
+    var snap = snapshot();
+    state.balance = L.fromCents(L.cents(state.balance) + 5000);
+    state.startToday = L.fromCents(L.cents(state.startToday) + 5000);
+    if (!commit(snap)) return;
+    render(); toast('Sample balance topped up');
+  });
+};
+function limitsModal(){
+  openModal('Limits', 'Daily limit and auto-approve threshold (per transaction).', 'Save limits', function(){
+    var d = L.parseAmount($('mDaily').value), a = L.parseAmount($('mAuto').value);
+    if (d === null || a === null) { toast('Enter valid amounts', true); return; }
+    if (L.cents(a) > L.cents(d)) { toast('Auto-approve cannot exceed daily limit', true); return; }
+    var snap = snapshot();
+    state.dailyLimit = d; state.autoApprove = a;
+    if (!commit(snap)) return;
+    render(); toast('Limits saved');
+  },
+  '<label class="fl" for="mDaily">DAILY LIMIT (USD)</label><input type="text" id="mDaily" inputmode="decimal" value="' + state.dailyLimit.toFixed(2) + '">' +
+  '<label class="fl" for="mAuto">AUTO-APPROVE ≤ (USD / TX)</label><input type="text" id="mAuto" inputmode="decimal" value="' + state.autoApprove.toFixed(2) + '">');
+}
+$('limitsBtn').onclick = limitsModal;
+$('editRules').onclick = function(){ toast('Tap a toggle to allow or block a category'); };
+
+$('freezeSlide').addEventListener('change', function(){
+  if (Number(this.value) >= 85) {
+    var snap = snapshot();
+    state.frozen = !state.frozen;
+    if (!commit(snap)) return;
+    render();
+    toast(state.frozen ? 'Card frozen (sandbox)' : 'Card unfrozen (sandbox)', state.frozen);
+  } else this.value = 0;
+});
+$('revokeBtn').onclick = function(){
+  if (state.agentRevoked) {
+    openModal('Restore agent key?', 'Demo only: the agent can request payments again.', 'Restore key', function(){
+      var snap = snapshot();
+      state.agentRevoked = false;
+      if (!commit(snap)) return;
+      render(); toast('Agent key restored (demo)');
+    }); return;
+  }
+  openModal('Revoke agent key?', 'Demo only: research-bot-01 requests will be blocked in this sandbox. The key is a label here, not a real credential.', 'Revoke key', function(){
+    var snap = snapshot();
+    state.agentRevoked = true;
+    if (state.pending) {
+      addLedger(state.pending.merchant, state.pending.category, state.pending.amount, 'blocked', 'Blocked — agent key revoked');
+      state.pending = null;
+    }
+    if (!commit(snap)) return;
+    render(); toast('Agent key revoked', true);
+  }, '', true);
+};
+$('resetBtn').onclick = function(){
+  openModal('Reset demo data?', 'Ledger, rules and balance return to the sample start. Nothing real is deleted.', 'Reset demo', function(){
+    var snap = snapshot();
+    state = L.seedState();
+    if (!commit(snap)) return;
+    render(); toast('Demo reset');
+  }, '', true);
+};
+
+var deferredInstall = null;
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault(); deferredInstall = e; $('installBtn').style.display = 'block';
+});
+$('installBtn').onclick = function(){
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function(){ deferredInstall = null; $('installBtn').style.display = 'none'; });
+};
+
+document.addEventListener('focusin', function(e){
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) $('toast').className = '';
+});
+if (window.visualViewport) {
+  var onVV = function(){
+    document.body.classList.toggle('kb', window.innerHeight - window.visualViewport.height > 120);
+  };
+  window.visualViewport.addEventListener('resize', onVV); onVV();
+}
+render();
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function(reg){ reg.update(); }).catch(function(){});
+  var reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (reloaded) return; reloaded = true; location.reload();
+  });
+}
+})();
+</script>
+</body>
+</html>
