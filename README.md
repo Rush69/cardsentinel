@@ -2,6 +2,8 @@
 
 **Every Transaction, Watched.**
 
+_Sandbox prototype — sample data only; no real card, no money moves._
+
 - **Live sandbox demo:** https://cardsentinel.vercel.app
 - **Repository:** https://github.com/Rush69/cardsentinel
 
@@ -32,10 +34,12 @@ request pending, 30-day sample spend $41.60.
    becomes $20.40 / $25.00, balance $229.60.
 3. **Simulate agent request** (Approvals tab, defaults
    `api.example.com` / API credits) — enter `80.00` → blocked by the
-   daily limit and recorded in the ledger. Try `2.50` for auto-approve
-   and `12.00` to ask the owner (after the seed request is decided).
+   daily limit and recorded in the ledger; spent today stays $20.40.
 4. **Guard** — slide to freeze (sandbox), then simulate `2.50`: blocked
-   because the card is frozen, even though it is under the threshold.
+   because the card is frozen, even though it is under the $10.00
+   threshold and inside the $4.60 daily limit left. Slide to unfreeze
+   and simulate `2.50` again → auto-approved; spent today becomes
+   $22.90 / $25.00, balance $227.10.
 5. **Activity** — ledger with blocked amounts struck through, simulated
    webhook match, revoke agent key (demo label), and **Reset demo data**
    at the bottom to restore the seed state.
@@ -53,7 +57,7 @@ invalid amount → agent key revoked → card frozen → category allowed
 - Above the threshold: owner approval with a 5-minute countdown;
   expiry, denial, freeze, or revocation blocks it (simulated
   fail-closed).
-- Money math is integer cents; state is sanitised on load so corrupt
+- Money math is integer cents; state is sanitized on load so corrupt
   stored values cannot resurrect pending requests or reset the daily
   spend; a failed save rolls the mutation back.
 
@@ -72,8 +76,10 @@ invalid amount → agent key revoked → card frozen → category allowed
 
 ### Vibed Cards API kill-test (27 Dec 2026)
 
-Checked against Vibed's published docs and pricing (no account or test
-key was created, and no money was spent):
+Included so judges can see the real cost and compliance constraints the
+roadmap must handle — not as a claim of integration. Checked against
+Vibed's published docs and pricing (no account or test key was created,
+and no money was spent):
 
 - Standard virtual card: $20.10 issue + 3% top-up (first load min $10)
   → cheapest usable **standard** card ≈ $30.40 for $10 spendable.
@@ -86,21 +92,23 @@ key was created, and no money was spent):
 
 ## Run and test
 
-Static PWA, zero dependencies. Serve the folder over HTTPS (or
-localhost) and open `index.html`. Installable via the web manifest;
-works offline after first load. Note: the `icons/` PNGs are not in this
-repository snapshot, so a fresh clone may 404 the PWA icons; the live
-demo serves them.
+Static PWA, zero dependencies: `index.html` (UI), `logic.js` (guard
+rules), `test.js` (checks), `sw.js` + `manifest.webmanifest` (PWA).
+Serve the folder over HTTPS (or localhost) and open `index.html`.
+Installable via the web manifest; works offline after first load. The
+live demo is complete; this repository snapshot omits the binary
+`icons/` PNGs, so a fresh clone may 404 the PWA icons.
 
 Tests: `node test.js` — **147/147 PASS** (27 Dec 2026): guard order,
-limits, blocked categories, amount parsing, state sanitising, expiry,
+limits, blocked categories, amount parsing, state sanitizing, expiry,
 save rollback, and UI regression locks.
 
 ## Roadmap to real enforcement
 
 1. Get a Vibed test key and run the sandbox end-to-end (issue → top-up
    → payment → webhook → freeze), including duplicate/out-of-order
-   webhook delivery and freeze during a pending transaction.
+   webhook delivery and freeze during a pending transaction. Until that
+   passes, CardSentinel stays a sandbox and makes no real-money claim.
 2. Move guard decisions to a **server-side backend** that owns state,
    authenticates owner and agent credentials, verifies webhook
    signatures/idempotency, and calls the Vibed endpoints — never wire
